@@ -2,5 +2,13 @@
 backend/.env
 venv/
 backend/venv/
+.venv/
+__pycache__/
+*.py[cod]
 node_modules/
 frontend/node_modules/
+frontend/dist/
+backend/static/learning-moments/*.png
+backend/static/learning-moments/*.jpg
+backend/static/learning-moments/*.jpeg
+backend/static/learning-moments/*.webp

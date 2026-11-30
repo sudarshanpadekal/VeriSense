@@ -9,7 +9,7 @@ from google.genai import types
 from pydantic import BaseModel, Field
 
 load_dotenv()
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+client = None
 
 BSKY_PUBLIC_API = "https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed"
 PUBMED_ESEARCH = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
@@ -113,8 +113,30 @@ GROQ_MODELS = [
 ]
 
 
+def validate_ai_configuration() -> None:
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not groq_key and not gemini_key:
+        raise RuntimeError(
+            "AI analysis is not configured. Set GROQ_API_KEY or GEMINI_API_KEY in backend/.env."
+        )
+
+
+def _get_gemini_client():
+    global client
+
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is required for the Gemini fallback and Learning Moments."
+        )
+    if client is None:
+        client = genai.Client(api_key=api_key)
+    return client
+
+
 def _call_groq(prompt: str) -> dict:
-    groq_key = os.getenv("GROQ_API_KEY")
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
     if not groq_key:
         raise RuntimeError("GROQ_API_KEY not found in .env")
 
@@ -184,9 +206,10 @@ Post Text:
         return _call_groq(prompt)
     except Exception as groq_err:
         # Secondary: Gemini fallback
+        gemini_client = _get_gemini_client()
         for model_name in FALLBACK_MODELS:
             try:
-                response = client.models.generate_content(
+                response = gemini_client.models.generate_content(
                     model=model_name,
                     contents=prompt,
                     config=types.GenerateContentConfig(
